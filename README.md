@@ -2,7 +2,7 @@
 
 Find contradictory CSV mappings without confusing repeated rows with broken rules.
 
-[![Tests](https://github.com/anishpentyala/depwitness/actions/workflows/ci.yml/badge.svg)](https://github.com/anishpentyala/depwitness/actions)
+[![Tests](https://github.com/zq9hlt0/depwitness/actions/workflows/ci.yml/badge.svg)](https://github.com/zq9hlt0/depwitness/actions)
 
 ## Quickstart
 
