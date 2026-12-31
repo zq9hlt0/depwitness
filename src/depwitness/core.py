@@ -194,8 +194,11 @@ class _RuleState:
         self.samples, self.pairs = [], 0
 
     def bind(self, header):
-        if not set(self.determinant + self.dependent).issubset(header):
-            raise AuditError("selected column missing from header")
+        missing = [x for x in self.determinant + self.dependent if x not in header]
+        if missing:
+            raise AuditError(
+                "selected column missing from header: " + ", ".join(map(repr, missing))
+            )
         self.left = tuple(header.index(x) for x in self.determinant)
         self.right = tuple(header.index(x) for x in self.dependent)
 
@@ -336,5 +339,12 @@ def _scan(source, states, delimiter, limits, max_total_groups=None):
                 f"field over Python's CSV limit of {csv.field_size_limit()} characters"
                 " (--max-field-chars cannot raise it)"
             ) from exc
+        # Say which problem it is; none of these messages repeat cell values.
+        if isinstance(exc, OSError) and exc.strerror:
+            raise AuditError(f"unreadable CSV input: {exc.strerror}") from exc
+        if isinstance(exc, UnicodeError):
+            raise AuditError("invalid UTF-8 CSV input") from exc
+        if isinstance(exc, csv.Error):
+            raise AuditError(f"malformed CSV at line {reader.line_num}: {exc}") from exc
         raise AuditError("unreadable or invalid UTF-8 CSV input") from exc
     return [state.report(records, delimiter, bounded) for state in states]
