@@ -276,6 +276,19 @@ class AuditTests(unittest.TestCase):
         with self.assertRaises(AuditError):
             self.run_audit(limits=Limits(max_groups=1))
 
+    def test_limit_errors_name_the_flag_to_raise(self):
+        self.write([["k", "v"], ["aa", "x"], ["b", "y"]])
+        for name, value in [
+            ("max_bytes", 1),
+            ("max_records", 1),
+            ("max_columns", 1),
+            ("max_field_chars", 1),
+            ("max_groups", 1),
+        ]:
+            flag = "--" + name.replace("_", "-")
+            with self.subTest(name=name), self.assertRaisesRegex(AuditError, flag):
+                self.run_audit(limits=Limits(**{name: value}))
+
     def test_invalid_limits(self):
         for name in vars(Limits()):
             for bad in [0, -1, True, 1.0, "3", None]:

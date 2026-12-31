@@ -62,7 +62,7 @@ class _InputReader(io.RawIOBase):
         data = self.source.read(min(len(buffer), self.limit - self.count + 1))
         self.count += len(data)
         if self.count > self.limit:
-            raise AuditError("input byte limit exceeded")
+            raise AuditError("input byte limit exceeded (raise --max-bytes)")
         if b"\x00" in data:
             raise AuditError("input must not contain NUL")
         self.digest.update(data)
@@ -207,7 +207,7 @@ class _RuleState:
             group = groups[key]
         except KeyError:
             if len(groups) >= limits.max_groups:
-                raise AuditError("determinant group limit exceeded")
+                raise AuditError("determinant group limit exceeded (raise --max-groups)")
             # Keep a single representative until a second RHS tuple occurs.
             # n, representative, optional per-tuple counts, first ordinal.
             # Do not persist an empty group only to read and overwrite it below.
@@ -300,27 +300,35 @@ def _scan(source, states, delimiter, limits, max_total_groups=None):
             ) as text:
                 reader = csv.reader(text, delimiter=delimiter, strict=True)
                 header = next(reader, None)
-                if not header or len(header) > limits.max_columns:
-                    raise AuditError("missing header or input column limit exceeded")
-                if any(not x.strip() or len(x) > limits.max_field_chars for x in header):
-                    raise AuditError("blank or oversized header name")
+                if not header:
+                    raise AuditError("missing header")
+                if len(header) > limits.max_columns:
+                    raise AuditError("input column limit exceeded (raise --max-columns)")
+                if any(not x.strip() for x in header):
+                    raise AuditError("blank header name")
+                if any(len(x) > limits.max_field_chars for x in header):
+                    raise AuditError("oversized header name (raise --max-field-chars)")
                 if len(set(header)) != len(header):
                     raise AuditError("duplicate header name")
                 for state in states:
                     state.bind(header)
                 for number, row in enumerate(reader, 1):
                     if number > limits.max_records:
-                        raise AuditError("input record limit exceeded")
+                        raise AuditError("input record limit exceeded (raise --max-records)")
                     if len(row) != len(header):
                         raise AuditError(f"wrong field count at data record {number}")
                     if any(len(x) > limits.max_field_chars for x in row):
-                        raise AuditError(f"oversized field at data record {number}")
+                        raise AuditError(
+                            f"oversized field at data record {number} (raise --max-field-chars)"
+                        )
                     for state in states:
                         previous = len(state.groups)
                         state.add(row, number)
                         total_groups += len(state.groups) - previous
                         if max_total_groups is not None and total_groups > max_total_groups:
-                            raise AuditError("batch total determinant group limit exceeded")
+                            raise AuditError(
+                                "batch total determinant group limit exceeded (raise --max-total-groups)"
+                            )
                     records += 1
     except (OSError, UnicodeError, csv.Error, OverflowError) as exc:
         raise AuditError("unreadable or invalid UTF-8 CSV input") from exc
