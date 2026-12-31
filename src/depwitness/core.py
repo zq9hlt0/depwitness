@@ -331,5 +331,10 @@ def _scan(source, states, delimiter, limits, max_total_groups=None):
                             )
                     records += 1
     except (OSError, UnicodeError, csv.Error, OverflowError) as exc:
+        if isinstance(exc, csv.Error) and "field larger than field limit" in str(exc):
+            raise AuditError(
+                f"field over Python's CSV limit of {csv.field_size_limit()} characters"
+                " (--max-field-chars cannot raise it)"
+            ) from exc
         raise AuditError("unreadable or invalid UTF-8 CSV input") from exc
     return [state.report(records, delimiter, bounded) for state in states]

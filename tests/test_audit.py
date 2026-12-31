@@ -289,6 +289,11 @@ class AuditTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaisesRegex(AuditError, flag):
                 self.run_audit(limits=Limits(**{name: value}))
 
+    def test_python_csv_field_cap_is_named(self):
+        self.write([["k", "v"], ["a" * (csv.field_size_limit() + 1), "x"]])
+        with self.assertRaisesRegex(AuditError, "Python's CSV limit"):
+            self.run_audit(limits=Limits(max_field_chars=10**7))
+
     def test_invalid_limits(self):
         for name in vars(Limits()):
             for bad in [0, -1, True, 1.0, "3", None]:
